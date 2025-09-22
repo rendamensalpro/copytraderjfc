@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard Pro - Análise de Traders (v8 - Temas)</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <style>
+        /* CSS Variables para Temas */
+        :root, body.theme-default {
+            --bg-color: #f4f7fc; --sidebar-bg-color: #ffffff; --card-bg-color: #ffffff;
+            --text-color: #343a40; --text-secondary-color: #6c757d; --accent-color: #4a6cf7;
+            --border-color: #e9ecef; --shadow-color: rgba(0, 0, 0, 0.05);
+            --green: #28a745; --red: #dc3545;
+        }
+        body.theme-dark {
+            --bg-color: #121212; --sidebar-bg-color: #1e1e1e; --card-bg-color: #1e1e1e;
+            --text-color: #e0e0e0; --text-secondary-color: #a0a0a0; --accent-color: #587cfc;
+            --border-color: #333333; --shadow-color: rgba(0, 0, 0, 0.2);
+        }
+        body.theme-matrix {
+            --bg-color: #111812; --sidebar-bg-color: #1a221a; --card-bg-color: #1a221a;
+            --text-color: #e0e0e0; --text-secondary-color: #a0a0a0; --accent-color: #00ff7f;
+            --border-color: #2a3a2a; --shadow-color: rgba(0, 0, 0, 0.2);
+        }
+        body.theme-purple {
+            --bg-color: #16121f; --sidebar-bg-color: #201a2e; --card-bg-color: #201a2e;
+            --text-color: #e0e0e0; --text-secondary-color: #a0a0a0; --accent-color: #9f7aea;
+            --border-color: #332a45; --shadow-color: rgba(0, 0, 0, 0.2);
+        }
+
+        /* Estilos Gerais */
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; background-color: var(--bg-color); color: var(--text-color); display: flex; transition: background-color 0.3s, color 0.3s; }
+        .sidebar { width: 260px; background-color: var(--sidebar-bg-color); border-right: 1px solid var(--border-color); height: 100vh; position: fixed; padding: 2rem 1.5rem; transition: background-color 0.3s, border-color 0.3s; }
+        .sidebar h1 { color: var(--accent-color); font-size: 1.5rem; margin-bottom: 3rem; transition: color 0.3s; }
+        .sidebar-nav a { display: flex; align-items: center; color: var(--text-secondary-color); text-decoration: none; padding: 0.9rem 1rem; border-radius: 8px; margin-bottom: 0.5rem; font-weight: 500; transition: background-color 0.2s, color 0.2s; }
+        .sidebar-nav a.active, .sidebar-nav a:hover { background-color: var(--accent-color); color: white; }
+        .sidebar-nav a i { margin-right: 1rem; font-size: 1.4rem; }
+        .main-content { margin-left: 260px; width: calc(100% - 260px); padding: 2rem; }
+        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem; }
+        .header h2 { font-size: 1.8rem; }
+        .header-actions { display: flex; align-items: center; gap: 1.5rem; }
+        
+        /* Novo Seletor de Temas */
+        .theme-selector { display: flex; align-items: center; gap: 0.5rem; background-color: var(--bg-color); padding: 5px; border-radius: 20px; border: 1px solid var(--border-color); }
+        .theme-dot { width: 20px; height: 20px; border-radius: 50%; cursor: pointer; border: 2px solid transparent; transition: border-color 0.2s; }
+        .theme-dot.active { border-color: var(--accent-color); }
+        #theme-default { background-color: #4a6cf7; }
+        #theme-dark { background-color: #587cfc; }
+        #theme-matrix { background-color: #00ff7f; }
+        #theme-purple { background-color: #9f7aea; }
+        
+        .upload-btn { position: relative; }
+        .upload-btn input[type="file"] { position: absolute; left: 0; top: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
+        .upload-btn label { background-color: var(--accent-color); color: white; padding: 0.8rem 1.5rem; border-radius: 8px; cursor: pointer; font-weight: 500; transition: background-color 0.2s; }
+        .upload-btn label:hover { background-color: #3a5ce1; }
+        .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1.5rem; margin-bottom: 2rem; }
+        .card { background-color: var(--card-bg-color); border: 1px solid var(--border-color); border-radius: 12px; padding: 1.5rem; box-shadow: 0 4px 12px var(--shadow-color); transition: background-color 0.3s, border-color 0.3s; }
+        .card .card-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem; }
+        .card h3 { color: var(--text-secondary-color); font-size: 1rem; font-weight: 500; }
+        .card .icon { font-size: 1.8rem; color: var(--accent-color); background-color: var(--bg-color); padding: 0.5rem; border-radius: 50%; transition: color 0.3s, background-color 0.3s; }
+        .card .card-value { font-size: 2rem; font-weight: 600; color: var(--text-color); }
+        .card .card-subtitle { font-size: 1rem; color: var(--text-secondary-color); }
+        .charts-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 1.5rem; margin-bottom: 2rem; }
+        .chart-container { position: relative; height: 350px; }
+        .tables-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 0.9rem; text-align: left; border-bottom: 1px solid var(--border-color); }
+        th { color: var(--text-secondary-color); font-size: 0.85rem; text-transform: uppercase; }
+        @media (max-width: 1200px) { .charts-grid, .tables-grid { grid-template-columns: 1fr; } }
+        @media (max-width: 768px) { .sidebar { display: none; } .main-content { margin-left: 0; width: 100%; } }
+    </style>
+</head>
+<body class="theme-default">
+    <nav class="sidebar">
+        <h1>Dashboard Pro</h1>
+        <div class="sidebar-nav">
+            <a href="#" class="active"><i class="ph ph-gauges"></i> Painel</a>
+        </div>
+    </nav>
+    <main class="main-content">
+        <header class="header">
+            <h2>Visão Geral</h2>
+            <div class="header-actions">
+                <div class="upload-btn">
+                    <label for="excel-file"><i class="ph ph-upload-simple"></i> Carregar Planilha</label>
+                    <input type="file" id="excel-file" accept=".xlsx, .xls, .csv">
+                </div>
+                <div class="theme-selector">
+                    <div class="theme-dot active" id="theme-default" data-theme="theme-default" title="Tema Padrão"></div>
+                    <div class="theme-dot" id="theme-dark" data-theme="theme-dark" title="Tema Escuro"></div>
+                    <div class="theme-dot" id="theme-matrix" data-theme="theme-matrix" title="Tema Matrix"></div>
+                    <div class="theme-dot" id="theme-purple" data-theme="theme-purple" title="Tema Púrpura"></div>
+                </div>
+            </div>
+        </header>
+        <section class="kpi-grid">
+            <div class="card">
+                <div class="card-header"><h3>Total Conta Sócios</h3><i class="ph ph-stack icon"></i></div>
+                <p class="card-value" id="total_socios_usd">$0.00</p>
+                <p class="card-subtitle" id="total_socios_brl">R$0.00</p>
+            </div>
+            <div class="card">
+                <div class="card-header"><h3>Total de Investimentos Copiados</h3><i class="ph ph-chart-line-up icon"></i></div>
+                <p class="card-value" id="invest_clientes_usd">$0.00</p>
+                <p class="card-subtitle" id="invest_clientes_brl">R$0.00</p>
+            </div>
+             <div class="card">
+                <div class="card-header"><h3>Total de Clientes</h3><i class="ph ph-users icon"></i></div>
+                <p class="card-value" id="total_clientes">0</p>
+                <p class="card-subtitle">Clientes em todas as cópias</p>
+            </div>
+            <div class="card">
+                <div class="card-header"><h3>% Lucro do Mês</h3><i class="ph ph-trend-up icon"></i></div>
+                <p class="card-value" id="lucro_mes_pct">0.0%</p>
+                <p class="card-subtitle">Rentabilidade mensal</p>
+            </div>
+        </section>
+        <section class="charts-grid">
+            <div class="card">
+                <h3>Evolução Mensal</h3>
+                <div class="chart-container"><canvas id="tendenciaChart"></canvas></div>
+            </div>
+            <div class="card">
+                <h3>Distribuição de Capital por Trader</h3>
+                 <div class="chart-container"><canvas id="distribuicaoChart"></canvas></div>
+            </div>
+        </section>
+        <section class="tables-grid">
+            <div class="card">
+                <h3>Detalhes dos Traders</h3>
+                <table>
+                    <thead><tr><th>Trader</th><th>Rendimento %</th><th>Tempo de Cópia</th></tr></thead>
+                    <tbody id="tabela_traders_detalhes">
+                        <tr><td>-</td><td>0.0%</td><td>-</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="card">
+                <h3>Clientes por Cópia</h3>
+                <table>
+                    <thead><tr><th>Estratégia</th><th>Qtd. Clientes</th></tr></thead>
+                    <tbody id="tabela_clientes_copia"><tr><td>-</td><td>0</td></tr></tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        // --- VARIÁVEIS GLOBAIS ---
+        let tendenciaChart, distribuicaoChart;
+        let ultimoWorkbook = null; // Guarda a última planilha carregada
+
+        // --- FUNÇÕES DE FORMATAÇÃO ---
+        const formatarMoeda = (valor, moeda = 'USD') => {
+            if (typeof valor !== 'number' || isNaN(valor)) return moeda === 'USD' ? '$0.00' : 'R$0,00';
+            return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: moeda }).format(valor);
+        };
+        const formatarPercentual = (valor) => {
+            if (typeof valor !== 'number' || isNaN(valor)) return '0.0%';
+            return `${valor.toFixed(1)}%`;
+        };
+        const formatarDiasParaMeses = (dias) => {
+            if (typeof dias !== 'number' || isNaN(dias) || dias < 0) return '-';
+            const avgDaysInMonth = 30.44;
+            const meses = Math.floor(dias / avgDaysInMonth);
+            const diasRestantes = Math.round(dias % avgDaysInMonth);
+            let resultado = '';
+            if (meses > 0) resultado += `${meses} ${meses > 1 ? 'meses' : 'mês'}`;
+            if (diasRestantes > 0) {
+                if (meses > 0) resultado += ' e ';
+                resultado += `${diasRestantes} ${diasRestantes > 1 ? 'dias' : 'dia'}`;
+            }
+            return resultado === '' ? 'Menos de um dia' : resultado;
+        };
+
+        // --- LÓGICA DO SELETOR DE TEMAS ---
+        const themeDots = document.querySelectorAll('.theme-dot');
+        const body = document.body;
+
+        function setTheme(themeName) {
+            body.className = ''; // Limpa todas as classes de tema
+            body.classList.add(themeName);
+            localStorage.setItem('theme', themeName);
+
+            // Atualiza a classe 'active' nos botões de tema
+            themeDots.forEach(dot => {
+                dot.classList.toggle('active', dot.dataset.theme === themeName);
+            });
+            
+            // Se uma planilha já foi carregada, atualiza o dashboard para aplicar as cores nos gráficos
+            if (ultimoWorkbook) {
+                updateDashboard(ultimoWorkbook);
+            }
+        }
+
+        themeDots.forEach(dot => {
+            dot.addEventListener('click', () => {
+                setTheme(dot.dataset.theme);
+            });
+        });
+        
+        // Aplica o tema salvo ao carregar a página
+        const savedTheme = localStorage.getItem('theme') || 'theme-default';
+        setTheme(savedTheme);
+
+        // --- LÓGICA DE UPLOAD E ATUALIZAÇÃO DO DASHBOARD ---
+        const inputArquivo = document.getElementById('excel-file');
+        inputArquivo.addEventListener('change', function(evento) {
+            const arquivo = evento.target.files[0];
+            if (!arquivo) return;
+            const leitor = new FileReader();
+            leitor.onload = function(e) {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    ultimoWorkbook = XLSX.read(data, { type: 'array' }); // Salva a planilha
+                    updateDashboard(ultimoWorkbook);
+                } catch(err) {
+                    console.error("ERRO:", err);
+                    alert("Erro ao ler a planilha. Detalhes: " + err.message);
+                }
+            };
+            leitor.readAsArrayBuffer(arquivo);
+        });
+
+        function updateDashboard(workbook) {
+            if (!workbook) return;
+            // ... (o restante da função updateDashboard continua igual)
+            const abaResumo = workbook.Sheets['Resumo'];
+            if (!abaResumo) throw new Error("Aba 'Resumo' não encontrada!");
+            const dadosResumo = XLSX.utils.sheet_to_json(abaResumo);
+            let cotacaoDolar = 0; let lucroMesPct = 0;
+            dadosResumo.forEach(item => {
+                if (item.Chave === 'Cotacao_Dolar') cotacaoDolar = item.Valor;
+                if (item.Chave === 'Lucro_Mes_PCT') lucroMesPct = item.Valor;
+            });
+            document.getElementById('lucro_mes_pct').innerText = formatarPercentual(lucroMesPct);
+
+            const abaSocios = workbook.Sheets['Saldo_Socios'];
+            if (!abaSocios) throw new Error("Aba 'Saldo_Socios' não encontrada!");
+            const dadosSocios = XLSX.utils.sheet_to_json(abaSocios);
+            const totalContaSocios = dadosSocios.reduce((sum, socio) => sum + (socio.SALDO_USD || 0), 0);
+            document.getElementById('total_socios_usd').innerText = formatarMoeda(totalContaSocios, 'USD');
+            document.getElementById('total_socios_brl').innerText = formatarMoeda(totalContaSocios * cotacaoDolar, 'BRL');
+
+            const abaInvest = workbook.Sheets['Clientes_Investimento'];
+            if (!abaInvest) throw new Error("Aba 'Clientes_Investimento' não encontrada!");
+            const dadosInvest = XLSX.utils.sheet_to_json(abaInvest);
+            const totalClientes = dadosInvest.reduce((sum, item) => sum + (item.CLIENTES || 0), 0);
+            const totalInvestimentoUSD = dadosInvest.reduce((sum, item) => sum + (item.INVESTIMENTO_USD || 0), 0);
+            document.getElementById('total_clientes').innerText = totalClientes;
+            document.getElementById('invest_clientes_usd').innerText = formatarMoeda(totalInvestimentoUSD, 'USD');
+            document.getElementById('invest_clientes_brl').innerText = formatarMoeda(totalInvestimentoUSD * cotacaoDolar, 'BRL');
+            const corpoTabelaClientes = document.getElementById('tabela_clientes_copia');
+            corpoTabelaClientes.innerHTML = '';
+            dadosInvest.forEach(linha => {
+                corpoTabelaClientes.innerHTML += `<tr><td>${linha.COPY}</td><td>${linha.CLIENTES}</td></tr>`;
+            });
+
+            const abaTraders = workbook.Sheets['Traders'];
+            if (!abaTraders) throw new Error("Aba 'Traders' não encontrada!");
+            let dadosTraders = XLSX.utils.sheet_to_json(abaTraders);
+            dadosTraders = dadosTraders.filter(trader => trader.Nome_Trader !== "CONSERVADOR GLOBAL");
+            
+            const corpoTabelaTraders = document.getElementById('tabela_traders_detalhes');
+            corpoTabelaTraders.innerHTML = '';
+            dadosTraders.forEach(trader => {
+                corpoTabelaTraders.innerHTML += `<tr><td>${trader.Nome_Trader}</td><td>${formatarPercentual(trader.Rendimento_PCT)}</td><td>${formatarDiasParaMeses(trader.Dias_Conta_Aberta)}</td></tr>`;
+            });
+
+            const traderLabels = dadosTraders.map(t => t.Nome_Trader);
+            const traderCapital = dadosTraders.map(t => t.Balanco_USD);
+            
+            const abaHistorico = workbook.Sheets['Historico_Mensal'];
+            if (!abaHistorico) throw new Error("Aba 'Historico_Mensal' não encontrada!");
+            const dadosHistorico = XLSX.utils.sheet_to_json(abaHistorico);
+
+            criarGraficoTendencia(dadosHistorico);
+            criarGraficoDistribuicao(traderLabels, traderCapital);
+        }
+        
+        // --- FUNÇÕES DE CRIAÇÃO DOS GRÁFICOS (AGORA SENSÍVEIS AO TEMA) ---
+        function getChartColors() {
+            const styles = getComputedStyle(document.documentElement);
+            return {
+                accent: styles.getPropertyValue('--accent-color').trim(),
+                accentTransparent: styles.getPropertyValue('--accent-color').trim() + '20',
+                red: styles.getPropertyValue('--red').trim(),
+                redTransparent: styles.getPropertyValue('--red').trim() + '20',
+                textColor: styles.getPropertyValue('--text-secondary-color').trim(),
+                gridColor: styles.getPropertyValue('--border-color').trim()
+            };
+        }
+
+        function criarGraficoTendencia(dadosHistorico) {
+            const ctx = document.getElementById('tendenciaChart').getContext('2d');
+            const colors = getChartColors();
+            
+            const labels = dadosHistorico.map(item => item.Mes);
+            const dadosInvestimento = dadosHistorico.map(item => item.Total_Investido_USD);
+            const dadosClientes = dadosHistorico.map(item => item.Total_Clientes);
+
+            const data = {
+                labels: labels,
+                datasets: [
+                    { label: 'Investimento (USD)', data: dadosInvestimento, borderColor: colors.accent, backgroundColor: colors.accentTransparent, fill: true, tension: 0.3, yAxisID: 'y-investimento' },
+                    { label: 'Clientes', data: dadosClientes, borderColor: colors.red, backgroundColor: colors.redTransparent, fill: false, tension: 0.3, yAxisID: 'y-clientes' }
+                ]
+            };
+            if(tendenciaChart) tendenciaChart.destroy();
+            tendenciaChart = new Chart(ctx, { type: 'line', data: data,
+                options: { maintainAspectRatio: false, responsive: true, color: colors.textColor,
+                    scales: {
+                        'y-investimento': { type: 'linear', position: 'left', ticks: { color: colors.textColor, callback: (value) => '$' + value.toLocaleString() }, grid: { color: colors.gridColor } },
+                        'y-clientes': { type: 'linear', position: 'right', grid: { drawOnChartArea: false }, ticks: { stepSize: 1, color: colors.textColor } },
+                        'x': { ticks: { color: colors.textColor }, grid: { color: colors.gridColor } }
+                    }
+                }
+            });
+        }
+
+        function criarGraficoDistribuicao(labels, dataValues) {
+            const ctx = document.getElementById('distribuicaoChart').getContext('2d');
+            const colors = getChartColors();
+            const data = {
+                labels: labels,
+                datasets: [{
+                    label: 'Capital (USD)', data: dataValues,
+                    backgroundColor: [colors.accent, '#36a2eb', '#ffcd56', '#ff6384'],
+                    borderColor: getComputedStyle(body).getPropertyValue('--card-bg-color').trim(),
+                    hoverOffset: 4
+                }]
+            };
+            if(distribuicaoChart) distribuicaoChart.destroy();
+            distribuicaoChart = new Chart(ctx, { type: 'doughnut', data: data, 
+                options: { maintainAspectRatio: false, responsive: true, color: colors.textColor, plugins: { legend: { labels: { color: colors.textColor } } } }
+            });
+        }
+        
+        // Carrega o gráfico com dados vazios ao iniciar
+        document.addEventListener('DOMContentLoaded', () => {
+            if (!ultimoWorkbook) {
+                criarGraficoTendencia([{Mes: "N/A", Total_Investido_USD: 0, Total_Clientes: 0}]);
+                criarGraficoDistribuicao([], []);
+            }
+        });
+    </script>
+</body>
+</html>
